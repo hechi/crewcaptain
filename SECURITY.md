@@ -49,7 +49,11 @@ Reports demonstrating a break in any of these are especially valuable:
   manager's data. All queries are scoped by `userId`; cross-manager access
   returns `404`.
 - **Authentication** — all `/api/v1/` endpoints require a valid OIDC bearer
-  token. Unauthenticated requests return `401`.
+  token. Unauthenticated requests return `401`. The one exception is
+  `GET /api/v1/directory`, which also accepts a per-user, read-only,
+  expiring, revocable API key (`Authorization: Bearer ccp_…`, scope
+  `directory:read`). A key authenticates no other path, is stored only as a
+  SHA-256 hash, and is shown once at creation.
 - **Encryption at rest** — content marked `sensitive=true` is encrypted with
   AES-256-GCM when `ENCRYPTION_KEY` is configured.
 - **Sensitive-data handling** — sensitive content is excluded from exports,
@@ -67,6 +71,7 @@ When self-hosting, please:
 - Configure `ENCRYPTION_KEY` so sensitive fields are encrypted at rest.
 - Never enable the `docker-compose.dev-auth.yml` overlay in production — it
   ships well-known demo credentials for local development only.
-- Serve the application over HTTPS behind a trusted reverse proxy.
+- Serve the application over HTTPS behind a trusted reverse proxy. This is
+  required when using API keys, which are bearer credentials.
 
 Thank you for helping keep CrewCaptain and its users safe.

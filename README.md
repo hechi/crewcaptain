@@ -43,6 +43,7 @@ Jump to [Quick Start](#quick-start) to try it, or expand the sections below for 
 - [Prerequisites](#prerequisites)
 - [API Endpoints](#api-endpoints)
 - [Environment Variables](#environment-variables)
+- [API Keys](#api-keys)
 - [Running Tests](#running-tests)
 - [Monitoring (Prometheus + Grafana)](#monitoring-prometheus--grafana)
 - [Database Migrations](#database-migrations)
@@ -310,6 +311,7 @@ CrewCaptain is feature-rich. The full list is grouped below — expand each area
 - **Unified Triage Queue** — Centralized actionable inbox aggregating overdue action items, due-soon items, stale 1:1 reminders, and upcoming work anniversaries into a single prioritized list. Sorted by criticality (Overdue > Due Soon > Stale > Informational), then chronologically. Filtering by scope (All/Mine), item type, workspace, and person. Vim-inspired keyboard navigation (j/k to move, d=done, c=cancel, s=snooze, a=add to 1:1, q=quick note, r=reassign, t=set due, Enter=peek drawer). Full InlineActionMenu with Done, Cancel, Snooze (1d/3d/7d submenu), Reassign Owner, Set Due Date (inline date picker), Add to 1:1, Save as Quick Note. QuickPeekDrawer (Enter key or peek icon) shows person context: morale dot, role, last 1:1 summary, open action items, and recent kudos — all without navigating away. Snooze support hides items temporarily. Toggle Owner switches between Manager/Person. AI "Next Best Action" hints (one-sentence suggestions from configured LLM, privacy mode respected, configurable prompt in Settings). Sensitive content masked in list. Workspace chip shown on rows. Glassmorphism card UI with cyberpunk glow ring on selected row. Global shortcut Cmd/Ctrl+J focuses the queue. Empty state with "You're all clear" messaging. Accessible via Navigation bar or `/triage` route.
 - **Gamification & Engagement** — Dashboard gamification elements for engagement: animated progress ring for PDP goal completion percentage, 1:1 streak counter (consecutive weeks with meetings), achievement badges for milestones (first 1:1, 10 action items closed, etc.), and activity heatmap (contribution-graph style). Micro-animation on task completion (checkmark with glow burst). All animations respect `prefers-reduced-motion`.
 - **Audit Log** — Records key actions (create, update, delete, restore) across all entities for the manager's own traceability. Paginated audit log page with entity type and action filters. All entries scoped by userId. Accessible via user menu in navigation.
+- **API Keys & People Directory** — Per-user, read-only, expiring, revocable API keys (Settings → API keys) that authenticate one endpoint, `GET /api/v1/directory`, so another app (e.g. CrewCaptain Notes) can sync your people (id, name, preferred name, email, deleted/updated timestamps; nothing sensitive). See [API Keys](#api-keys).
 
 </details>
 
@@ -856,6 +858,28 @@ Encryption/Search trade-off:
 </details>
 
 <details>
+<summary><strong>People Directory & API Keys</strong></summary>
+
+| Method | Endpoint                | Auth                       | Description                                        |
+|--------|-------------------------|----------------------------|----------------------------------------------------|
+| GET    | `/api/v1/directory`     | JWT **or** API key (`directory:read`) | Read-only people directory for external sync (paginated) |
+| POST   | `/api/v1/api-keys`      | JWT                        | Create an API key (the key is returned once)       |
+| GET    | `/api/v1/api-keys`      | JWT                        | List your keys (prefix, expiry, last used; never the key) |
+| DELETE | `/api/v1/api-keys/{id}` | JWT                        | Revoke a key (effective immediately)               |
+
+**`GET /api/v1/directory` query parameters:**
+- `updatedSince` — ISO-8601 instant (e.g. `2026-01-01T00:00:00Z`). Returns persons whose `updatedAt` **or** `deletedAt` is at or after it (inclusive, so a client can safely reuse its last seen `updatedAt`)
+- `includeDeleted` — default `true`, so removals can be synced; `false` hides soft-deleted persons
+- `page` — default `0`
+- `size` — default `100`, maximum `500` (larger values return `400`)
+
+Results are sorted by `updatedAt`, then `id`. Each item contains exactly `id`, `name`, `preferredName`, `email`, `deletedAt`, `updatedAt` and nothing else (no morale, remember items, tags, notes, action items or workspace data). `email` is included so a consumer can match entries it already has. Link a person back with `{baseUrl}/people/{id}`.
+
+**`POST /api/v1/api-keys`** body: `{ "name": "Captain's Log", "expiresInDays": 90 }` (`expiresInDays` optional, default 90, 1–365). At most 10 active keys per user (`409` beyond that). Another user's key id returns `404`.
+
+</details>
+
+<details>
 <summary><strong>AI Endpoints</strong></summary>
 
 All AI endpoints require AI to be enabled and configured (personal config or team defaults) and respect Privacy Mode.
@@ -895,6 +919,7 @@ See `.env.example` for a complete template with placeholder values. Expand for t
 | `NOTIFICATION_DUE_SOON_DAYS` | Days before due date to trigger "due soon" notifications (default: 3) | No |
 | `NOTIFICATION_ANNIVERSARY_LOOKAHEAD_DAYS` | Days to look ahead for anniversary notifications (default: 7) | No |
 | `METRICS_TOKEN`    | Bearer token for securing the `/actuator/prometheus` metrics endpoint. If not set, the endpoint returns 403. Generate with: `openssl rand -hex 32` | No |
+| `API_KEY_RATE_LIMIT_PER_MINUTE` | Requests per minute allowed per API key on `/api/v1/directory` (default: 120). Per API instance, in memory. | No |
 | `AI_DEFAULT_BASE_URL` | Base URL of the OpenAI-compatible AI API for team-wide defaults (e.g., `http://ollama:11434/v1`) | No |
 | `AI_DEFAULT_API_KEY`  | API key for the team-wide AI provider (leave empty for local models like Ollama) | No |
 | `AI_DEFAULT_MODEL`    | Model name for team-wide AI defaults (e.g., `llama3`, `gpt-4o`) | No |
@@ -918,6 +943,37 @@ See `.env.example` for a complete template with placeholder values. Expand for t
 | `API_BASE_URL`      | Internal URL to backend API (read at runtime, e.g., `http://api:8080` for Docker or `https://api.example.com` for external) | Yes      |
 
 </details>
+
+---
+
+## API Keys
+
+An API key lets another app read your people directory without an OIDC login. It exists because OIDC access tokens are short-lived and not every deployment can add scopes or audiences to its identity provider. The first consumer is CrewCaptain Notes ("Captain's Log").
+
+**Create a key:** Settings → **API keys** → enter a name and an expiry (30–365 days, default 90) → **Create key**. The key is shown **once**; copy it right away. CrewCaptain stores only its SHA-256 hash, so a lost key cannot be recovered. Revoke it and create a new one.
+
+**Use a key:**
+
+```bash
+curl -H "Authorization: Bearer ccp_…" \
+  "https://crewcaptain.example.com/api/v1/directory?updatedSince=2026-01-01T00:00:00Z&size=200"
+```
+
+- **Format:** `ccp_` + 32 random bytes, base64url (47 characters in total). The first 8 characters are shown in the key list so you can tell keys apart.
+- **Header:** `Authorization: Bearer ccp_…` only. `X-API-Key` and query-string keys are not accepted.
+- **Scope:** `directory:read` (the only scope).
+- **Errors:** `401` for a missing, malformed, unknown, expired or revoked key (the same message for all of them); `403` for a valid key without the scope; `429` above the per-key rate limit.
+- **TLS is required.** A key is a bearer credential. Only send it over HTTPS (terminate TLS at your reverse proxy). The API does not enforce HTTPS itself.
+
+**Limits:** 10 active keys per user · expiry 1–365 days (default 90) · 120 requests per minute per key (`API_KEY_RATE_LIMIT_PER_MINUTE`) · `last used` is updated at most once a minute.
+
+**Security notes**
+
+- A key is **read-only and works on one endpoint** (`GET /api/v1/directory`). It cannot authenticate any other path, cannot manage keys, and never carries `ROLE_USER`.
+- Every directory query is scoped to the key's owner; a key can never see another manager's people.
+- Keys expire, and revoking one takes effect immediately. Creating and revoking keys is recorded in the audit log (the key itself never is).
+- Keys, key hashes and key names are never written to application logs.
+- The directory response includes `email` (so a consumer can match existing entries). Treat a key like a password for that data.
 
 ---
 
