@@ -10,10 +10,11 @@ object AuthenticatedUser {
         val authentication = SecurityContextHolder.getContext().authentication
             ?: throw IllegalStateException("No authentication in security context")
 
-        val jwtAuth = authentication as? JwtAuthenticationToken
-            ?: throw IllegalStateException("Authentication is not JWT-based")
+        if (authentication !is JwtAuthenticationToken && authentication !is ApiKeyAuthenticationToken) {
+            throw IllegalStateException("Authentication is neither JWT- nor API-key-based")
+        }
 
-        return jwtAuth.details as? UserId
+        return authentication.details as? UserId
             ?: throw IllegalStateException("UserId not found in authentication details")
     }
 }

@@ -40,7 +40,8 @@ enum class AuditEntityType {
     FEEDBACK_TEMPLATE,
     FEEDBACK_LINK,
     FEEDBACK_RESPONSE,
-    FEEDBACK_SUMMARY
+    FEEDBACK_SUMMARY,
+    API_KEY
 }
 
 /**
@@ -474,6 +475,26 @@ data class AuditLogEntry(
                 entityId = summaryId.value.toString(),
                 personId = personId,
                 summary = "Saved feedback summary for \"$personName\""
+            )
+
+        // ===== API keys (never record the key itself or its hash) =====
+
+        fun apiKeyCreated(userId: UserId, keyId: ApiKeyId, name: String): AuditLogEntry =
+            AuditLogEntry(
+                userId = userId,
+                action = AuditAction.CREATE,
+                entityType = AuditEntityType.API_KEY,
+                entityId = keyId.value.toString(),
+                summary = "Created API key \"${name.take(100)}\""
+            )
+
+        fun apiKeyRevoked(userId: UserId, keyId: ApiKeyId, name: String): AuditLogEntry =
+            AuditLogEntry(
+                userId = userId,
+                action = AuditAction.REVOKE,
+                entityType = AuditEntityType.API_KEY,
+                entityId = keyId.value.toString(),
+                summary = "Revoked API key \"${name.take(100)}\""
             )
     }
 }
