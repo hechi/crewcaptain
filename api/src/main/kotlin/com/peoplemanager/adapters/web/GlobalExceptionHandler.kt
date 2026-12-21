@@ -2,6 +2,8 @@ package com.peoplemanager.adapters.web
 
 import com.peoplemanager.adapters.web.dto.ErrorResponse
 import com.peoplemanager.application.ActionItemNotFoundException
+import com.peoplemanager.application.ApiKeyLimitExceededException
+import com.peoplemanager.application.ApiKeyNotFoundException
 import com.peoplemanager.application.FeedbackLinkExpiredException
 import com.peoplemanager.application.FeedbackLinkNotFoundException
 import com.peoplemanager.application.FeedbackLinkRevokedException
@@ -243,6 +245,28 @@ class GlobalExceptionHandler {
             timestamp = Instant.now()
         )
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(error)
+    }
+
+    @ExceptionHandler(ApiKeyNotFoundException::class)
+    fun handleApiKeyNotFoundException(ex: ApiKeyNotFoundException): ResponseEntity<ErrorResponse> {
+        val error = ErrorResponse(
+            status = HttpStatus.NOT_FOUND.value(),
+            error = HttpStatus.NOT_FOUND.reasonPhrase,
+            message = "API key not found",
+            timestamp = Instant.now()
+        )
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error)
+    }
+
+    @ExceptionHandler(ApiKeyLimitExceededException::class)
+    fun handleApiKeyLimitExceededException(ex: ApiKeyLimitExceededException): ResponseEntity<ErrorResponse> {
+        val error = ErrorResponse(
+            status = HttpStatus.CONFLICT.value(),
+            error = HttpStatus.CONFLICT.reasonPhrase,
+            message = ex.message ?: "API key limit reached",
+            timestamp = Instant.now()
+        )
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error)
     }
 
     @ExceptionHandler(IllegalArgumentException::class)
