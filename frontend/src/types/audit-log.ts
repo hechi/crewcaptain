@@ -1,4 +1,4 @@
-export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'LINK' | 'UNLINK';
+export type AuditAction = 'CREATE' | 'UPDATE' | 'DELETE' | 'RESTORE' | 'LINK' | 'UNLINK' | 'REVOKE';
 
 export type AuditEntityType =
   | 'PERSON'
@@ -11,7 +11,8 @@ export type AuditEntityType =
   | 'QUICK_NOTE'
   | 'USER_SETTINGS'
   | 'WORKSPACE'
-  | 'STRATEGY_GOAL';
+  | 'STRATEGY_GOAL'
+  | 'API_KEY';
 
 export interface AuditLogEntry {
   id: string;

@@ -1515,3 +1515,24 @@ export async function submitPublicFeedback(token: string, submission: PublicFeed
     throw new ApiException(body.status, body.error, body.message, body.timestamp);
   }
 }
+
+// --- API keys ---
+
+import { ApiKey, CreateApiKeyRequest, CreatedApiKey } from '@/types/api-key';
+
+export async function listApiKeys(token: string): Promise<ApiKey[]> {
+  const response = await fetchWithAuth(`${API_BASE_URL}/api-keys`, {}, token);
+  return response.json();
+}
+
+export async function createApiKey(token: string, data: CreateApiKeyRequest): Promise<CreatedApiKey> {
+  const response = await fetchWithAuth(`${API_BASE_URL}/api-keys`, {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }, token);
+  return response.json();
+}
+
+export async function revokeApiKey(token: string, id: string): Promise<void> {
+  await fetchWithAuth(`${API_BASE_URL}/api-keys/${id}`, { method: 'DELETE' }, token);
+}

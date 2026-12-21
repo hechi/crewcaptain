@@ -6,6 +6,7 @@ import { getUserSettings, updateUserSettings } from '@/lib/api-client';
 import { useStableToken } from '@/lib/useStableToken';
 import { useTheme } from '@/components/ThemeProvider';
 import LoadingScreen from '@/components/LoadingScreen';
+import ApiKeysSection from '@/components/settings/ApiKeysSection';
 
 export default function SettingsPage() {
   const { getToken, isAuthenticated, status } = useStableToken();
@@ -750,6 +751,9 @@ export default function SettingsPage() {
           </div>
         </div>
       </section>
+
+      {/* API keys manage themselves and are independent of the Save button */}
+      <ApiKeysSection />
 
       {/* Save Button & Feedback */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>

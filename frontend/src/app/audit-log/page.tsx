@@ -18,6 +18,7 @@ const ENTITY_TYPE_LABELS: Record<AuditEntityType, string> = {
   USER_SETTINGS: 'Settings',
   WORKSPACE: 'Workspace',
   STRATEGY_GOAL: 'Strategy Goal',
+  API_KEY: 'API Key',
 };
 
 const ACTION_LABELS: Record<AuditAction, string> = {
@@ -27,6 +28,7 @@ const ACTION_LABELS: Record<AuditAction, string> = {
   RESTORE: 'Restored',
   LINK: 'Linked',
   UNLINK: 'Unlinked',
+  REVOKE: 'Revoked',
 };
 
 const ACTION_COLORS: Record<AuditAction, string> = {
@@ -36,6 +38,7 @@ const ACTION_COLORS: Record<AuditAction, string> = {
   RESTORE: 'var(--color-warning, #f59e0b)',
   LINK: 'var(--color-primary)',
   UNLINK: 'var(--color-danger, #ef4444)',
+  REVOKE: 'var(--color-danger, #ef4444)',
 };
 
 function formatRelativeTime(dateStr: string): string {
