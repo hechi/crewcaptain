@@ -29,7 +29,8 @@ import java.time.Instant
 @EnableWebSecurity
 class SecurityConfig(
     @Value("\${app.metrics.token:}") private val metricsToken: String,
-    @Value("\${app.api-keys.rate-limit-per-minute:120}") private val apiKeyRateLimitPerMinute: Int
+    @Value("\${app.api-keys.rate-limit-per-minute:120}") private val apiKeyRateLimitPerMinute: Int,
+    @Value("\${app.api-keys.max-failed-attempts-per-minute:10}") private val apiKeyMaxFailedAttemptsPerMinute: Int
 ) {
 
     /**
@@ -106,7 +107,8 @@ class SecurityConfig(
                 ApiKeyAuthenticationFilter(
                     apiKeyAuthenticationPort,
                     entryPoint,
-                    ApiKeyRateLimiter(apiKeyRateLimitPerMinute)
+                    ApiKeyRateLimiter(apiKeyRateLimitPerMinute),
+                    FailedAttemptLimiter(apiKeyMaxFailedAttemptsPerMinute)
                 ),
                 BearerTokenAuthenticationFilter::class.java
             )

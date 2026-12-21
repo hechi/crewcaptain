@@ -58,6 +58,7 @@ class DirectoryApiKeyIntegrationTest {
             registry.add("spring.security.oauth2.resourceserver.jwt.issuer-uri") { "http://localhost:9000" }
             registry.add("spring.security.oauth2.resourceserver.jwt.jwk-set-uri") { "http://localhost:9000/jwks" }
             registry.add("app.api-keys.rate-limit-per-minute") { "100000" }
+            registry.add("app.api-keys.max-failed-attempts-per-minute") { "100000" }
         }
     }
 

@@ -24,7 +24,8 @@ import java.time.Instant
 class ApiKeyAuthenticationFilter(
     private val authenticationPort: ObjectProvider<ApiKeyAuthenticationPort>,
     private val entryPoint: AuthenticationEntryPoint,
-    private val rateLimiter: ApiKeyRateLimiter
+    private val rateLimiter: ApiKeyRateLimiter,
+    private val failedAttemptLimiter: FailedAttemptLimiter
 ) : OncePerRequestFilter() {
 
     override fun doFilterInternal(request: HttpServletRequest, response: HttpServletResponse, chain: FilterChain) {
@@ -34,27 +35,24 @@ class ApiKeyAuthenticationFilter(
             return
         }
 
+        // Not X-Forwarded-For: it is client-controlled. Behind a reverse proxy, configure Spring's
+        // forward-headers handling so remoteAddr is the real client.
+        val client = request.remoteAddr ?: "unknown"
+        if (failedAttemptLimiter.isBlocked(client)) {
+            writeTooManyRequests(response, "Too many invalid API key attempts. Try again later.")
+            return
+        }
+
         val authenticated = authenticationPort.getIfAvailable()?.authenticate(token)
         if (authenticated == null) {
+            failedAttemptLimiter.recordFailure(client)
             SecurityContextHolder.clearContext()
             entryPoint.commence(request, response, BadCredentialsException(INVALID_KEY_MESSAGE))
             return
         }
 
         if (!rateLimiter.tryAcquire(authenticated.apiKeyId)) {
-            response.status = 429
-            response.contentType = MediaType.APPLICATION_JSON_VALUE
-            response.setHeader("Retry-After", "60")
-            response.writer.write(
-                MAPPER.writeValueAsString(
-                    mapOf(
-                        "status" to 429,
-                        "error" to "Too Many Requests",
-                        "message" to "API key rate limit exceeded. Try again later.",
-                        "timestamp" to Instant.now().toString()
-                    )
-                )
-            )
+            writeTooManyRequests(response, "API key rate limit exceeded. Try again later.")
             return
         }
 
@@ -62,6 +60,22 @@ class ApiKeyAuthenticationFilter(
         context.authentication = ApiKeyAuthenticationToken(authenticated)
         SecurityContextHolder.setContext(context)
         chain.doFilter(request, response)
+    }
+
+    private fun writeTooManyRequests(response: HttpServletResponse, message: String) {
+        response.status = 429
+        response.contentType = MediaType.APPLICATION_JSON_VALUE
+        response.setHeader("Retry-After", "60")
+        response.writer.write(
+            MAPPER.writeValueAsString(
+                mapOf(
+                    "status" to 429,
+                    "error" to "Too Many Requests",
+                    "message" to message,
+                    "timestamp" to Instant.now().toString()
+                )
+            )
+        )
     }
 
     companion object {

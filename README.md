@@ -920,6 +920,7 @@ See `.env.example` for a complete template with placeholder values. Expand for t
 | `NOTIFICATION_ANNIVERSARY_LOOKAHEAD_DAYS` | Days to look ahead for anniversary notifications (default: 7) | No |
 | `METRICS_TOKEN`    | Bearer token for securing the `/actuator/prometheus` metrics endpoint. If not set, the endpoint returns 403. Generate with: `openssl rand -hex 32` | No |
 | `API_KEY_RATE_LIMIT_PER_MINUTE` | Requests per minute allowed per API key on `/api/v1/directory` (default: 120). Per API instance, in memory. | No |
+| `API_KEY_MAX_FAILED_ATTEMPTS_PER_MINUTE` | Invalid API-key attempts allowed per client address per minute before further key requests get `429` (default: 10). Uses the connection's remote address, so behind a reverse proxy configure Spring's forward-headers handling (`SERVER_FORWARD_HEADERS_STRATEGY=native`) so it sees the real client. | No |
 | `AI_DEFAULT_BASE_URL` | Base URL of the OpenAI-compatible AI API for team-wide defaults (e.g., `http://ollama:11434/v1`) | No |
 | `AI_DEFAULT_API_KEY`  | API key for the team-wide AI provider (leave empty for local models like Ollama) | No |
 | `AI_DEFAULT_MODEL`    | Model name for team-wide AI defaults (e.g., `llama3`, `gpt-4o`) | No |
@@ -962,10 +963,10 @@ curl -H "Authorization: Bearer ccp_…" \
 - **Format:** `ccp_` + 32 random bytes, base64url (47 characters in total). The first 8 characters are shown in the key list so you can tell keys apart.
 - **Header:** `Authorization: Bearer ccp_…` only. `X-API-Key` and query-string keys are not accepted.
 - **Scope:** `directory:read` (the only scope).
-- **Errors:** `401` for a missing, malformed, unknown, expired or revoked key (the same message for all of them); `403` for a valid key without the scope; `429` above the per-key rate limit.
+- **Errors:** `401` for a missing, malformed, unknown, expired or revoked key (the same message for all of them); `403` for a valid key without the scope; `429` above the per-key rate limit or after too many invalid attempts from one address.
 - **TLS is required.** A key is a bearer credential. Only send it over HTTPS (terminate TLS at your reverse proxy). The API does not enforce HTTPS itself.
 
-**Limits:** 10 active keys per user · expiry 1–365 days (default 90) · 120 requests per minute per key (`API_KEY_RATE_LIMIT_PER_MINUTE`) · `last used` is updated at most once a minute.
+**Limits:** 10 active keys per user · expiry 1–365 days (default 90) · 120 requests per minute per key (`API_KEY_RATE_LIMIT_PER_MINUTE`) · 10 invalid-key attempts per minute per client address (`API_KEY_MAX_FAILED_ATTEMPTS_PER_MINUTE`), after which that address gets `429` even with a valid key until the minute passes · `last used` is updated at most once a minute.
 
 **Security notes**
 

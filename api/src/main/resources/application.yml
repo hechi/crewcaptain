@@ -44,6 +44,7 @@ app:
     token: ${METRICS_TOKEN:}
   api-keys:
     rate-limit-per-minute: ${API_KEY_RATE_LIMIT_PER_MINUTE:120}
+    max-failed-attempts-per-minute: ${API_KEY_MAX_FAILED_ATTEMPTS_PER_MINUTE:10}
   notifications:
     cron: ${NOTIFICATION_CRON:0 0 * * * *}
     due-soon-days: ${NOTIFICATION_DUE_SOON_DAYS:3}
